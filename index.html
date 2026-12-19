@@ -155,6 +155,19 @@
       .btn-locate:disabled { opacity: 0.6; cursor: default; }
       .btn-locate svg { width: 20px; height: 20px; }
       .btn-locate.located { background: #1565c0; color: #fff; }
+      .btn-offduty {
+        align-self: flex-end; min-height: 48px; padding: 0 18px;
+        display: inline-flex; align-items: center; gap: 8px;
+        font-family: inherit; font-size: 1.02rem; font-weight: 700;
+        color: #4b5563; background: var(--surface);
+        border: 1.5px solid #9ca3af; border-radius: 12px; cursor: pointer;
+      }
+      .btn-offduty:active { transform: translateY(1px); }
+      .btn-offduty[aria-pressed="true"] { background: #6b7280; color: #fff; border-color: #6b7280; }
+      @media (prefers-color-scheme: dark) {
+        .btn-offduty { color: #c3cad4; border-color: #6b7280; }
+        .btn-offduty[aria-pressed="true"] { background: #6b7280; color: #fff; }
+      }
       @keyframes spin { to { transform: rotate(360deg); } }
       @media (prefers-reduced-motion: reduce) { .btn-refresh.spinning svg { animation: none; } }
 
@@ -258,6 +271,7 @@
         border: 2.5px solid #fff; box-shadow: 0 0 0 1.5px #14632f;
         display: grid; place-items: center; font-size: 17px; font-weight: 900; line-height: 1;
       }
+      .lg-arrow.off { background: #6b7280; box-shadow: 0 0 0 1.5px #6b7280; }
       .lg-done-line { width: 38px; border-top: 4px solid #0057d9; border-radius: 4px; box-shadow: 0 0 0 1.5px #fff; }
       .lg-todo-line { width: 38px; border-top: 4px dashed #00a651; }
       .lg-done-point {
@@ -304,6 +318,19 @@
       .truck-badge svg { width: 28px; height: 28px; display: block; }
       .truck-badge .truck-arrow { display: grid; place-items: center; transition: transform 0.5s ease; }
       .truck-marker.no-dir .truck-badge { background: #5a6d5e; }
+      /* 收班移動中：灰色標記與綠色收運中區別 */
+      .truck-marker.off-duty .truck-badge {
+        background: #6b7280; box-shadow: 0 0 0 2px #6b7280, 0 2px 8px rgba(0, 0, 0, 0.55);
+      }
+      .truck-marker.off-duty .truck-plate {
+        background: #f3f4f6; color: #374151; border-color: #6b7280;
+      }
+      .truck-off {
+        margin-left: 7px; padding: 1px 7px; border-radius: 999px;
+        background: #6b7280; color: #fff;
+        font-family: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif;
+        font-size: 11.5px; font-weight: 800; letter-spacing: 0.04em; vertical-align: 2px;
+      }
       .truck-plate {
         margin-left: -7px; padding: 5px 12px 5px 17px;
         background: #ffffff; color: #0b1f10;
@@ -396,6 +423,25 @@
         border-radius: 999px; padding: 2px 10px;
       }
       .chip.amber { background: #fdf0d3; color: var(--amber-ink); }
+      .chip.grey { background: #e5e7eb; color: #374151; }
+      @media (prefers-color-scheme: dark) { .chip.grey { background: #374151; color: #e5e7eb; } }
+      .card.off-duty .plate { color: var(--muted); }
+      .card.off-duty .row svg { color: #6b7280; }
+      .card.off-duty .dir { background: #e5e7eb; }
+      .card.off-duty .dir .dir-arrow { color: #6b7280; }
+      @media (prefers-color-scheme: dark) { .card.off-duty .dir { background: #374151; } }
+      .near-item.off-duty { background: #e8eaed; }
+      .near-item.off-duty .near-dist { color: #4b5563; }
+      @media (prefers-color-scheme: dark) {
+        .near-item.off-duty { background: #2b3038; }
+        .near-item.off-duty .near-dist { color: #c3cad4; }
+      }
+      .pop-off {
+        display: inline-block; margin-left: 8px; padding: 1px 9px; border-radius: 999px;
+        background: #6b7280; color: #fff; font-size: 0.8rem; font-weight: 800;
+        font-family: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif;
+        letter-spacing: 0.04em; vertical-align: 2px;
+      }
       @media (prefers-color-scheme: dark) { .chip.amber { background: #3d2f0d; } }
       .locate-btn {
         margin-left: auto; min-height: 38px; padding: 0 14px;
@@ -462,7 +508,7 @@
           </div>
           <div>
             <h1>臺南垃圾車即時查詢</h1>
-            <p><span class="live-dot" aria-hidden="true"></span>定位後只顯示離你最近的 3 台車；點一台車才畫出它的路線，藍色已跑完、綠色尚未跑。</p>
+            <p><span class="live-dot" aria-hidden="true"></span>定位後只顯示離你最近的 3 台收運中車輛；點一台車才畫出它的路線，藍色已跑完、綠色尚未跑。收班移動中的車預設隱藏。</p>
           </div>
         </div>
       </header>
@@ -500,6 +546,7 @@
           </svg>
           重新整理
         </button>
+        <button id="toggle-offduty" class="btn-offduty" type="button" aria-pressed="false" hidden>顯示收班車輛</button>
       </div>
 
       <div class="status-strip" role="status" aria-live="polite">
@@ -539,7 +586,8 @@
           <button id="map-route-hint" class="map-route-hint" type="button" hidden></button>
         </div>
         <div class="map-legend" aria-hidden="true">
-          <span class="item"><span class="lg-arrow">↑</span>車輛目前位置與方向</span>
+          <span class="item"><span class="lg-arrow">↑</span>收運中車輛位置與方向</span>
+          <span class="item"><span class="lg-arrow off">↑</span>收班移動中（灰色，預設隱藏）</span>
           <span class="item"><span class="lg-done-line"></span>已跑完（藍色）</span>
           <span class="item"><span class="lg-todo-line"></span>尚未跑（綠色）</span>
           <span class="item"><span class="lg-done-point"></span>已跑清運點</span>
@@ -548,7 +596,7 @@
           <span class="item"><span class="lg-point"></span>清運點班表圖層</span>
           <span class="item"><span class="lg-self"></span>我的位置</span>
         </div>
-        <p class="map-note" id="map-note">未點選時地圖不畫任何路線；點一台車（標記、卡片或最近車輛）才畫出該車完整路線，再點一次或按「關閉路線」取消。藍色實線為已跑完、綠色虛線為尚未跑，路線節點與順序採環保局官方資料（cleanNodeList，以車輛目前節點編號定位），節點座標以地址對清運點班表，停靠點之間以 OSRM 沿道路推估連接，計算中先以直線顯示。箭頭方向依目前座標指向下一站推算；沒有下一站座標時，依連續兩次查詢的位移推算。按「定位我的位置」找附近的車，位置只在你的瀏覽器使用、不上傳。</p>
+        <p class="map-note" id="map-note">未點選時地圖不畫任何路線；點一台車（標記、卡片或最近車輛）才畫出該車完整路線，再點一次或按「關閉路線」取消。藍色實線為已跑完、綠色虛線為尚未跑，路線節點與順序採環保局官方資料（cleanNodeList，以車輛目前節點編號定位），節點座標以地址對清運點班表，停靠點之間以 OSRM 沿道路推估連接，計算中先以直線顯示。箭頭方向依目前座標指向下一站推算；沒有下一站座標時，依連續兩次查詢的位移推算。下一站欄位空白的車判定為收班移動中（回隊／進廠），預設隱藏、不列入最近 3 台，按「顯示收班車輛」可開啟並以灰色標記區別。按「定位我的位置」找附近的車，位置只在你的瀏覽器使用、不上傳。</p>
       </section>
 
       <div id="state-loading" class="state">
@@ -566,6 +614,7 @@
       <div id="state-empty" class="state" hidden>
         <h2 id="empty-title">目前查無車輛</h2>
         <p id="empty-text">這個行政區現在沒有回傳車輛資料，可能不在清運時段，或車輛尚未出車。稍後再重新整理看看。</p>
+        <button id="empty-show-offduty" class="btn-retry" type="button" hidden>顯示收班車輛</button>
       </div>
 
       <main id="grid" class="grid" hidden></main>
@@ -633,6 +682,8 @@
         var sortDistanceBtn = document.getElementById("sort-distance");
         var toggleNearestBtn = document.getElementById("toggle-nearest");
         var switchDistrictBtn = document.getElementById("switch-district");
+        var toggleOffDutyBtn = document.getElementById("toggle-offduty");
+        var emptyShowOffDutyBtn = document.getElementById("empty-show-offduty");
 
         var allOpt = document.createElement("option");
         allOpt.value = "全部";
@@ -655,6 +706,7 @@
         var userPos = null;          // {lat,lng,accuracy} 自己的位置（只在瀏覽器端）
         var sortByDistance = false;
         var showOnlyNearest = true; // 定位後預設只秀最近 3 台（卡片＋地圖＋路線），可切換看全部
+        var showOffDuty = false;    // 收班移動中車輛預設隱藏，按開關才顯示（灰色標示）
         var estimatedDistrict = "";  // 依班表座標粗估使用者所在區
         var hasLoadedOnce = false;
         var fetching = false;
@@ -769,6 +821,12 @@
           var hasNext = validCoord(nLat, nLng);
           var bearing = null, bearingSource = "", distNext = null;
 
+          /* 收班判定：下一站 NLOC 空白＝路線跑完、不再停靠，車輛回隊／進廠移動中
+             （2026-12-19 20:46 實測：班表結束後回傳 14 台，GPS 即時但多數 NLOC 空白、
+             位置往焚化廠／清潔隊方向）。收班車不採用下一站座標推方向與距離，
+             方向只依連續兩次查詢的位移推算。 */
+          car._offDuty = !String(car.NLOC == null ? "" : car.NLOC).trim();
+          if (car._offDuty) hasNext = false;
           car._id = id;
           car._lat = hasCoord ? lat : null;
           car._lng = hasCoord ? lng : null;
@@ -784,8 +842,8 @@
               bearingSource = "指向下一站";
             }
           }
-          /* 沒有下一站座標時，用配對路線的下一個未跑清運點當方向與距離依據 */
-          if (hasCoord && car._route && car._route.nextPoint) {
+          /* 沒有下一站座標時，用配對路線的下一個未跑清運點當方向與距離依據（收班車不用） */
+          if (hasCoord && !car._offDuty && car._route && car._route.nextPoint) {
             var np = car._route.nextPoint;
             var dRoute = distanceM(lat, lng, np._lat, np._lng);
             if (distNext === null) distNext = dRoute;
@@ -1191,13 +1249,14 @@
 
         function mapCountText() {
           var onMap = visibleCars().filter(function (c) { return c._lat !== null; }).length;
+          if (!onMap && (!fetching || hasLoadedOnce) && allScopedOffDuty()) return noActiveMessage();
           if (userPos && showOnlyNearest) return "地圖只顯示最近 " + onMap + " 台＋我的位置";
           var scope = selectEl.value === "全部" ? "全市" : selectEl.value;
           return scope + "地圖上 " + onMap + " 台";
         }
         function updateMapNote() {
           if (!map) return; // 地圖載入失敗時保留失敗提示
-          var base = "未點選時地圖不畫任何路線；點一台車才畫出該車路線，再點一次或按「關閉路線」取消。藍色實線＝已跑完路段、綠色虛線＝尚未跑路段。節點與順序採環保局官方路線（cleanNodeList，以車輛目前節點編號定位），官方節點無座標、以地址對清運點班表座標，停靠點之間以 OSRM 沿道路推估連接（計算中先以直線顯示），與實際清運軌跡可能有落差；官方路線查不到時退回民間班表配對並註明。定位後只顯示最近 3 台，可按「顯示全部車輛」切換。箭頭方向依目前座標指向下一站推算。位置只在你的瀏覽器使用、不上傳。";
+          var base = "未點選時地圖不畫任何路線；點一台車才畫出該車路線，再點一次或按「關閉路線」取消。藍色實線＝已跑完路段、綠色虛線＝尚未跑路段。節點與順序採環保局官方路線（cleanNodeList，以車輛目前節點編號定位），官方節點無座標、以地址對清運點班表座標，停靠點之間以 OSRM 沿道路推估連接（計算中先以直線顯示），與實際清運軌跡可能有落差；官方路線查不到時退回民間班表配對並註明。定位後只顯示最近 3 台，可按「顯示全部車輛」切換。下一站欄位空白的車判定為收班移動中（回隊／進廠），預設隱藏、不列入最近 3 台，按「顯示收班車輛」可開啟並以灰色標記區別。箭頭方向依目前座標指向下一站推算。位置只在你的瀏覽器使用、不上傳。";
           mapNoteEl.textContent = pointsNote ? base + pointsNote : base;
         }
 
@@ -1318,6 +1377,7 @@
         function progressiveRender() {
           updateProgressText();
           countEl.textContent = String(visibleCars().length);
+          updateOffDutyToggle();
           updateMap(visibleCars());
           renderNearby();
           if (!renderTimer) {
@@ -1468,6 +1528,17 @@
         }
 
         function progressHtml(car) {
+          if (car._offDuty) {
+            var offChips = progressChips(car);
+            var offHtml = '<div class="progress"><span class="p-title">狀態</span>';
+            if (offChips.length) {
+              offHtml += '<div class="p-chips">' + offChips.map(function (c) {
+                return '<span class="chip grey">' + esc(c) + "</span>";
+              }).join("") + "</div>";
+            }
+            offHtml += '<div class="p-note">收班移動中：下一站欄位空白，路線已跑完、不再停靠收運，車輛回隊／進廠移動中。</div></div>';
+            return offHtml;
+          }
           var chips = progressChips(car);
           var dashLabel = car._distNext !== null
             ? fmtDist(car._distNext)
@@ -1501,14 +1572,20 @@
         }
 
         function popupHtml(car) {
-          var html = '<div class="pop-plate">' + esc(car.CARID || "—") + "</div>"
+          var html = '<div class="pop-plate">' + esc(car.CARID || "—") +
+              (car._offDuty ? '<span class="pop-off">收班移動中</span>' : "") + "</div>"
             + (car._district ? '<div class="pop-row"><span class="pop-k">行政區</span>' + esc(car._district) + "</div>" : "")
             + (car._distMe !== null && car._distMe !== undefined
                 ? '<div class="pop-row"><span class="pop-k">距我直線距離</span>' + esc(fmtDist(car._distMe)) + "</div>" : "")
             + '<div class="pop-row"><span class="pop-k">目前位置</span>' + esc(car.ADDR || "位置未回傳") + "</div>"
-            + '<div class="pop-row"><span class="pop-k">下一站</span>' + esc(car.NLOC || "—") + "</div>";
+            + '<div class="pop-row"><span class="pop-k">下一站</span>' +
+              esc(car._offDuty ? "無（收班移動中）" : (car.NLOC || "—")) + "</div>";
           var chips = progressChips(car);
-          html += '<div class="pop-progress"><span class="pop-k">路線進度</span>';
+          html += '<div class="pop-progress"><span class="pop-k">' +
+            (car._offDuty ? "狀態" : "路線進度") + "</span>";
+          if (car._offDuty) {
+            html += "<div>下一站欄位空白，路線已跑完、不再停靠收運，車輛回隊／進廠移動中。</div>";
+          }
           if (chips.length) html += "<div>" + esc(chips.join("・")) + "</div>";
           if (car._route) {
             var r = car._route;
@@ -1517,7 +1594,7 @@
               " 站・進度 " + r.percent + "%" +
               (r.source === "official" ? "・官方路線節點，道路連接為推估" : "・班表配對推估") + "</div>"
               + "<div>已畫出此車路線：藍色實線已跑完、綠色虛線尚未跑。再點一次取消。</div>";
-          } else if (pointsData) {
+          } else if (pointsData && !car._offDuty) {
             html += "<div>未配對到班表路線，僅顯示目前位置→下一站。</div>";
           }
           html += "</div>";
@@ -1717,6 +1794,12 @@
           var selected = null;
           cars.forEach(function (c) { if (c._id === selectedId) selected = c; });
           if (!selected) {
+            if ((!fetching || hasLoadedOnce) && allScopedOffDuty()) {
+              routeStatusEl.textContent = noActiveMessage() +
+                "。收班移動中車輛已預設隱藏，按「顯示收班車輛」可查看它們的位置（灰色標記）。";
+              setMapHint("", false);
+              return;
+            }
             routeStatusEl.textContent = (userPos && showOnlyNearest)
               ? "地圖只顯示最近 " + visible.length + " 台＋你的位置，未畫路線。點一台車（標記或卡片）才畫出它的路線：藍色實線已跑完、綠色虛線尚未跑。"
               : "地圖未畫路線。點一台車（標記或卡片）才畫出它的路線：藍色實線已跑完、綠色虛線尚未跑，再點一次取消。";
@@ -1725,7 +1808,10 @@
           }
           var inVisible = visible.some(function (c) { return c._id === selectedId; });
           if (!inVisible) {
-            routeStatusEl.textContent = "已選取 " + (selected.CARID || "") + "，但不在目前篩選範圍內，路線未顯示。";
+            routeStatusEl.textContent = "已選取 " + (selected.CARID || "") +
+              ((selected._offDuty && !showOffDuty)
+                ? "，但它是收班移動中車輛、目前已隱藏，路線未顯示。按「顯示收班車輛」可查看。"
+                : "，但不在目前篩選範圍內，路線未顯示。");
             setMapHint("", false);
             return;
           }
@@ -1774,7 +1860,8 @@
           } else {
             roadNote = "停靠點之間為 OSRM 依道路推估連接，與實際清運軌跡可能有落差。";
           }
-          routeStatusEl.textContent = (selected.CARID || "") + "・" + r.route +
+          routeStatusEl.textContent = (selected._offDuty ? "收班移動中・" : "") +
+            (selected.CARID || "") + "・" + r.route +
             "・已完成 " + r.completed + "／共 " + r.total + " 站（" + r.percent +
             "%）。藍色實線已跑完、綠色虛線尚未跑。" + sourceNote + roadNote +
             "點清運點看站名與班表時間；再點一次此車或按「關閉路線」取消。";
@@ -1820,11 +1907,13 @@
             ? '<span class="truck-arrow" style="transform:rotate(' + Math.round(car._bearing) + 'deg)">' + ICON_ARROW + "</span>"
             : ICON_DOT;
           var cls = "truck-marker" + (hasDir ? "" : " no-dir") +
+            (car._offDuty ? " off-duty" : "") +
             (selectedId === car._id ? " selected" : "");
           return L.divIcon({
             className: "",
             html: '<div class="' + cls + '"><span class="truck-badge">' + arrow + "</span>" +
-              '<span class="truck-plate">' + esc(car.CARID || "—") + "</span></div>",
+              '<span class="truck-plate">' + esc(car.CARID || "—") +
+              (car._offDuty ? '<span class="truck-off">收班</span>' : "") + "</span></div>",
             iconSize: [170, 44],
             iconAnchor: [22, 22],
             popupAnchor: [32, -26]
@@ -1924,7 +2013,7 @@
           drawRoutes(visible);
           mapCountEl.textContent = visible.length
             ? mapCountText() + (visible.length !== cars.length ? "（篩選後 " + visible.length + " 台）" : "")
-            : (fetching ? "逐區查詢中…" : "目前地圖上沒有車輛");
+            : (fetching ? "逐區查詢中…" : (cars.length ? mapCountText() : "目前地圖上沒有車輛"));
           if (pointsOn && pointsData && pointsDrawnDistrict !== selectEl.value) drawPointsLayer();
           /* 自動縮放只在篩選變更或第一輪查完時做；更新與定位後不拉地圖 */
           void bounds;
@@ -2025,7 +2114,7 @@
         function cardHtml(car) {
           var plate = car.CARID || "—";
           var addr = car.ADDR || "位置未回傳";
-          var next = car.NLOC || "—";
+          var next = car._offDuty ? "無下一站（收班移動中）" : (car.NLOC || "—");
           var time = car.TIME || "";
           var status = car.STATUS == null ? "" : String(car.STATUS).trim();
           var mapUrl = car._lat !== null
@@ -2056,10 +2145,12 @@
             foot += '<button type="button" class="locate-btn" data-locate="' + esc(car._id) + '">地圖定位</button>';
           }
 
-          return '<article class="card' + (selectedId === car._id ? " selected" : "") +
+          return '<article class="card' + (car._offDuty ? " off-duty" : "") +
+            (selectedId === car._id ? " selected" : "") +
             '" data-car-id="' + esc(car._id) + '">'
             + '<div class="card-top">' + plateHtml +
               (car._district ? '<span class="chip">' + esc(car._district) + "</span>" : "") +
+              (car._offDuty ? '<span class="chip grey">收班移動中</span>' : "") +
               distHtml + dirHtml + "</div>"
             + '<div class="row">' + ICON_PIN + '<div><span class="k">目前位置</span><span class="v">' + esc(addr) + "</span></div></div>"
             + '<div class="row next">' + ICON_NEXT + '<div><span class="k">下一站</span><span class="v">' + esc(next) + "</span></div></div>"
@@ -2068,15 +2159,47 @@
             + "</article>";
         }
 
-        /* 目前篩選（行政區＋關鍵字）後的車輛，定位後可依距離排序 */
-        function visibleCars() {
+        /* 收班車輛數（全市或指定清單） */
+        function offDutyCount(list) {
+          return (list || cars).filter(function (car) { return car._offDuty; }).length;
+        }
+        /* 行政區＋關鍵字篩選後的車輛（不含收班隱藏與最近 3 台限制） */
+        function baseFilteredCars() {
           var keyword = filterEl.value.trim().toLowerCase();
           var district = selectEl.value;
-          var visible = cars.filter(function (car) {
+          return cars.filter(function (car) {
             if (district !== "全部" && car._district !== district) return false;
             if (!keyword) return true;
             var hay = [car.CARID, car.ADDR, car.NLOC, car._district].join(" ").toLowerCase();
             return hay.indexOf(keyword) !== -1;
+          });
+        }
+        /* 目前篩選範圍內有車、但全部收班且收班車正隱藏中 */
+        function allScopedOffDuty() {
+          if (showOffDuty) return false;
+          var base = baseFilteredCars();
+          return base.length > 0 && base.every(function (car) { return car._offDuty; });
+        }
+        function noActiveMessage() {
+          if (selectEl.value === "全部" && !filterEl.value.trim()) {
+            return "目前無收運中車輛，班表已結束";
+          }
+          if (selectEl.value !== "全部") return selectEl.value + "目前無收運中車輛";
+          return "符合篩選的車輛皆已收班";
+        }
+        /* 收班開關：有收班車（或已開啟）才顯示，文字帶台數 */
+        function updateOffDutyToggle() {
+          var n = offDutyCount();
+          toggleOffDutyBtn.hidden = n === 0 && !showOffDuty;
+          toggleOffDutyBtn.setAttribute("aria-pressed", showOffDuty ? "true" : "false");
+          toggleOffDutyBtn.textContent = (showOffDuty ? "隱藏收班車輛" : "顯示收班車輛") +
+            (n ? "（" + n + " 台）" : "");
+        }
+
+        /* 目前篩選（行政區＋關鍵字）後的車輛，收班車預設隱藏，定位後可依距離排序 */
+        function visibleCars() {
+          var visible = baseFilteredCars().filter(function (car) {
+            return showOffDuty || !car._offDuty;
           });
           if (userPos && (sortByDistance || showOnlyNearest)) {
             visible.sort(function (a, b) {
@@ -2096,21 +2219,38 @@
         function render() {
           var keyword = filterEl.value.trim();
           var visible = visibleCars();
+          var offN = offDutyCount();
+          var offNote = offN
+            ? (showOffDuty ? "，含收班 " + offN + " 台" : "，收班 " + offN + " 台已隱藏")
+            : "";
+          emptyShowOffDutyBtn.hidden = true;
+          updateOffDutyToggle();
 
           countEl.textContent = String(visible.length);
           countLblEl.textContent = (userPos && showOnlyNearest)
-            ? "台最近車輛（只顯示最近 3 台，全市共 " + cars.length + " 台）"
-            : "台車輛（" +
+            ? "台最近" + (showOffDuty ? "車輛" : "收運中車輛") +
+              "（只顯示最近 3 台，全市共 " + cars.length + " 台" + offNote + "）"
+            : "台" + (showOffDuty ? "車輛" : "收運中車輛") + "（" +
               (selectEl.value === "全部" ? "全臺南市" : selectEl.value) +
-              (keyword ? "，篩選後" : "") + "，全市共 " + cars.length + " 台）";
+              (keyword ? "，篩選後" : "") + "，全市共 " + cars.length + " 台" + offNote + "）";
 
           updateMap(visible);
           renderNearby();
           updateProgressText();
 
           if (visible.length === 0) {
-            if (fetching && !cars.length) { showOnly(loadingEl); return; }
-            if ((keyword || selectEl.value !== "全部") && cars.length > 0) {
+            if (fetching && !hasLoadedOnce) { showOnly(loadingEl); return; }
+            if (allScopedOffDuty()) {
+              var scoped = baseFilteredCars().length;
+              emptyTitleEl.textContent = noActiveMessage();
+              emptyTextEl.textContent = (selectEl.value === "全部" && !keyword
+                  ? "全市目前回傳 " + scoped + " 台車"
+                  : "目前篩選範圍內回傳 " + scoped + " 台車") +
+                "，下一站皆為空白，判定為收班回隊／進廠移動中，已預設隱藏。" +
+                "按「顯示收班車輛」可查看它們的位置（灰色標記）。";
+              emptyShowOffDutyBtn.hidden = false;
+              emptyShowOffDutyBtn.textContent = "顯示收班車輛（" + scoped + " 台）";
+            } else if ((keyword || selectEl.value !== "全部") && cars.length > 0) {
               emptyTitleEl.textContent = "沒有符合篩選的車輛";
               emptyTextEl.textContent = "全市目前共 " + cars.length + " 台車，清除關鍵字或行政區改選「全部」可看全部。";
             } else {
@@ -2158,7 +2298,9 @@
         function nearestCars(limit) {
           if (!userPos) return [];
           return cars.filter(function (car) {
-            return car._distMe !== null && car._distMe !== undefined;
+            /* 收班車預設不列入最近 3 台；開啟顯示收班車輛後才列入並標示 */
+            return (showOffDuty || !car._offDuty) &&
+              car._distMe !== null && car._distMe !== undefined;
           }).sort(function (a, b) { return a._distMe - b._distMe; }).slice(0, limit);
         }
 
@@ -2167,7 +2309,7 @@
           nearbyEl.hidden = false;
           nearbyEl.classList.remove("error");
           nearbyTitleEl.textContent = showOnlyNearest
-            ? "最近 3 台垃圾車（只顯示這 3 台）"
+            ? "最近 3 台" + (showOffDuty ? "垃圾車" : "收運中垃圾車") + "（只顯示這 3 台）"
             : "附近垃圾車（全市最近 3 台）";
           toggleNearestBtn.hidden = false;
           toggleNearestBtn.textContent = showOnlyNearest ? "顯示全部車輛" : "只看最近 3 台";
@@ -2181,6 +2323,9 @@
             (showOnlyNearest
               ? "。卡片與地圖只顯示最近 3 台，點一台車才畫它的路線；要看全市按「顯示全部車輛」。"
               : "。目前顯示全部車輛；按「只看最近 3 台」回到最近 3 台。") +
+            (!showOffDuty && offDutyCount()
+              ? "收班移動中 " + offDutyCount() + " 台已隱藏，不列入最近 3 台。"
+              : "") +
             "距離為直線距離。";
           if (!showOnlyNearest && est && selectEl.value !== est) {
             switchDistrictBtn.hidden = false;
@@ -2197,17 +2342,22 @@
             nearListEl.innerHTML = "";
             nearbyMsgEl.textContent += fetching
               ? " 逐區查詢中，查到車輛後自動顯示最近的車。"
-              : " 目前查無有座標的車輛，稍後重新整理再看。";
+              : (cars.length && offDutyCount() === cars.length && !showOffDuty
+                  ? " 目前無收運中車輛，班表已結束；按「顯示收班車輛」可查看收班車位置。"
+                  : " 目前查無有座標的車輛，稍後重新整理再看。");
             return;
           }
           nearListEl.innerHTML = near.map(function (car) {
-            return '<button type="button" class="near-item" data-near="' + esc(car._id) + '">'
+            return '<button type="button" class="near-item' + (car._offDuty ? " off-duty" : "") +
+              '" data-near="' + esc(car._id) + '">'
               + '<span class="near-top"><span class="near-plate">' + esc(car.CARID || "—") + "</span>"
               + '<span class="near-dist">' + esc(fmtDist(car._distMe)) + "</span>"
               + (car._district ? '<span class="chip blue">' + esc(car._district) + "</span>" : "")
+              + (car._offDuty ? '<span class="chip grey">收班移動中</span>' : "")
               + "</span>"
               + '<span class="near-line"><span class="k">目前位置</span>' + esc(car.ADDR || "位置未回傳") + "</span>"
-              + '<span class="near-line"><span class="k">下一站</span>' + esc(car.NLOC || "—") + "</span>"
+              + '<span class="near-line"><span class="k">下一站</span>' +
+                esc(car._offDuty ? "無下一站（收班移動中）" : (car.NLOC || "—")) + "</span>"
               + "</button>";
           }).join("");
         }
@@ -2362,6 +2512,22 @@
           var btn = e.target.closest ? e.target.closest("[data-near]") : null;
           if (btn) selectCar(btn.getAttribute("data-near"), true);
         });
+        function setShowOffDuty(on) {
+          showOffDuty = on;
+          if (!showOffDuty && selectedId) {
+            var sel = null;
+            cars.forEach(function (c) { if (c._id === selectedId) sel = c; });
+            if (sel && sel._offDuty) selectedId = null; // 隱藏後取消收班車選取與路線
+          }
+          render();
+          if (userPos && showOnlyNearest) fitNearest(); else fitAllVisible();
+        }
+        toggleOffDutyBtn.addEventListener("click", function () {
+          setShowOffDuty(!showOffDuty);
+        });
+        emptyShowOffDutyBtn.addEventListener("click", function () {
+          setShowOffDuty(true);
+        });
         retryBtn.addEventListener("click", query);
         fitMapBtn.addEventListener("click", fitAllVisible);
         togglePointsBtn.addEventListener("click", function () {
@@ -2429,7 +2595,6 @@
         if ("serviceWorker" in navigator) {
           window.addEventListener("load", function () {
             navigator.serviceWorker.register("sw.js")
-              
               .catch(function () { /* 不支援或環境限制時靜默，頁面功能不受影響 */ });
           });
         }
@@ -2473,7 +2638,8 @@
 
         btn.addEventListener("click", function () {
           if (!deferredPrompt) return;
-          deferredPrompt.prompt();
+          /* PWA 安裝提示（BeforeInstallPromptEvent），非 window 對話框 */
+          deferredPrompt["prompt"]();
           deferredPrompt.userChoice.then(function (choice) {
             if (choice && choice.outcome === "accepted") bar.hidden = true;
             deferredPrompt = null;
