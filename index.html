@@ -508,7 +508,7 @@
           </div>
           <div>
             <h1>臺南垃圾車即時查詢</h1>
-            <p><span class="live-dot" aria-hidden="true"></span>定位後只顯示離你最近的 3 台收運中車輛；點一台車才畫出它的路線，藍色已跑完、綠色尚未跑。收班移動中的車預設隱藏。</p>
+            <p><span class="live-dot" aria-hidden="true"></span>定位後只顯示離你最近的 3 台收運中車輛；點一台車才畫出它的路線，藍色已跑完、綠色尚未跑。收班或資料異常的車預設隱藏，夜間路線真收運車照常顯示。</p>
           </div>
         </div>
       </header>
@@ -546,7 +546,7 @@
           </svg>
           重新整理
         </button>
-        <button id="toggle-offduty" class="btn-offduty" type="button" aria-pressed="false" hidden>顯示收班車輛</button>
+        <button id="toggle-offduty" class="btn-offduty" type="button" aria-pressed="false" hidden>顯示收班／異常車輛</button>
       </div>
 
       <div class="status-strip" role="status" aria-live="polite">
@@ -587,7 +587,7 @@
         </div>
         <div class="map-legend" aria-hidden="true">
           <span class="item"><span class="lg-arrow">↑</span>收運中車輛位置與方向</span>
-          <span class="item"><span class="lg-arrow off">↑</span>收班移動中（灰色，預設隱藏）</span>
+          <span class="item"><span class="lg-arrow off">↑</span>收班／資料異常（灰色，預設隱藏）</span>
           <span class="item"><span class="lg-done-line"></span>已跑完（藍色）</span>
           <span class="item"><span class="lg-todo-line"></span>尚未跑（綠色）</span>
           <span class="item"><span class="lg-done-point"></span>已跑清運點</span>
@@ -596,7 +596,7 @@
           <span class="item"><span class="lg-point"></span>清運點班表圖層</span>
           <span class="item"><span class="lg-self"></span>我的位置</span>
         </div>
-        <p class="map-note" id="map-note">未點選時地圖不畫任何路線；點一台車（標記、卡片或最近車輛）才畫出該車完整路線，再點一次或按「關閉路線」取消。藍色實線為已跑完、綠色虛線為尚未跑，路線節點與順序採環保局官方資料（cleanNodeList，以車輛目前節點編號定位），節點座標以地址對清運點班表，停靠點之間以 OSRM 沿道路推估連接，計算中先以直線顯示。箭頭方向依目前座標指向下一站推算；沒有下一站座標時，依連續兩次查詢的位移推算。收班移動中判定：下一站欄位空白、目前位置在焚化廠／清潔隊／停車場／掩埋場，或官方節點班表時間已過 90 分鐘以上且車輛距下一站超過 3 公里（官方資料查不到時不以此判定）；收班車預設隱藏、不列入最近 3 台，按「顯示收班車輛」可開啟並以灰色標記區別。按「定位我的位置」找附近的車，位置只在你的瀏覽器使用、不上傳。</p>
+        <p class="map-note" id="map-note">未點選時地圖不畫任何路線；點一台車（標記、卡片或最近車輛）才畫出該車完整路線，再點一次或按「關閉路線」取消。藍色實線為已跑完、綠色虛線為尚未跑，路線節點與順序採環保局官方資料（cleanNodeList，以車輛目前節點編號定位），節點座標以地址對清運點班表，停靠點之間以 OSRM 沿道路推估連接，計算中先以直線顯示。箭頭方向依目前座標指向下一站推算；沒有下一站座標時，依連續兩次查詢的位移推算。收班／資料異常判定：車輛資料時間 TIME 比現在（臺北時間）晚超過 10 分鐘或早超過 30 分鐘未更新、下一站欄位空白、目前位置在焚化廠／清潔隊／停車場／掩埋場，或官方節點班表時間已過 90 分鐘以上且車輛距下一站超過 3 公里（官方資料查不到時不以此判定）；這類車預設隱藏、不列入最近 3 台，按「顯示收班／異常車輛」可開啟並以灰色標記區別，卡片會註明判定理由。夜間路線真收運車資料時間即時，照常顯示。按「定位我的位置」找附近的車，位置只在你的瀏覽器使用、不上傳。</p>
       </section>
 
       <div id="state-loading" class="state">
@@ -614,7 +614,7 @@
       <div id="state-empty" class="state" hidden>
         <h2 id="empty-title">目前查無車輛</h2>
         <p id="empty-text">這個行政區現在沒有回傳車輛資料，可能不在清運時段，或車輛尚未出車。稍後再重新整理看看。</p>
-        <button id="empty-show-offduty" class="btn-retry" type="button" hidden>顯示收班車輛</button>
+        <button id="empty-show-offduty" class="btn-retry" type="button" hidden>顯示收班／異常車輛</button>
       </div>
 
       <main id="grid" class="grid" hidden></main>
@@ -647,11 +647,16 @@
         var REFRESH_SECONDS = 60;
         var DISTRICT_DELAY_MS = 200; // 37 區依序查詢的間隔，減輕環保局系統負擔
         var UID_KEY = "tainan-garbage-uid";
-        /* 收班判定參數：位置地址含收班地點關鍵字，或官方節點班表時間已過
-           90 分鐘以上且車輛距下一站超過 3 公里（下一站欄位未清除的殘留資料） */
+        /* 收班／資料異常判定參數：位置地址含收班地點關鍵字，或官方節點班表
+           時間已過 90 分鐘以上且車輛距下一站超過 3 公里（下一站欄位未清除的
+           殘留資料）；車輛資料時間 TIME 比現在（Asia/Taipei）晚超過 10 分鐘
+           （未來時間殘留資料）或早超過 30 分鐘未更新，也判定資料異常／收班。
+           夜間路線真收運車 TIME 即時，不受此判定影響、照常顯示。 */
         var OFF_DUTY_ADDR_RE = /焚化廠|清潔隊|停車場|掩埋場/;
         var OFF_DUTY_STALE_MIN = 90;
         var OFF_DUTY_STALE_DIST_M = 3000;
+        var OFF_DUTY_TIME_FUTURE_MIN = 10;
+        var OFF_DUTY_TIME_STALE_MIN = 30;
 
         var selectEl = document.getElementById("district");
         var filterEl = document.getElementById("filter");
@@ -831,7 +836,12 @@
           car._lng = hasCoord ? lng : null;
 
           /*
-           * 收班判定（任一成立即收班移動中）：
+           * 收班／資料異常判定（任一成立即預設隱藏、不列入最近 3 台）：
+           * 0. 車輛資料時間 TIME 比現在（Asia/Taipei）晚超過 10 分鐘，或早
+           *    超過 30 分鐘未更新＝資料異常／收班（2026-12-19 21:00 實測：
+           *    中西區、安平區、北區夜間路線車 TIME 即時、真收運照常顯示；
+           *    另有殘留車 TIME 為未來時間 23:23、隔日 02:56，仍帶下一站與
+           *    路線被誤顯示）。TIME 空白或無法解析時不以此項判定，不誤判。
            * 1. 下一站 NLOC 空白＝路線跑完、不再停靠，車輛回隊／進廠移動中
            *    （2026-12-19 20:46 實測：班表結束後回傳 14 台，GPS 即時但多數
            *    NLOC 空白、位置往焚化廠／清潔隊方向）。
@@ -847,11 +857,18 @@
            */
           var nlocBlank = !String(car.NLOC == null ? "" : car.NLOC).trim();
           var addrOffDuty = OFF_DUTY_ADDR_RE.test(String(car.ADDR || ""));
+          var timeDiffMin = carTimeDiffMin(car.TIME);
+          car._timeDiffMin = timeDiffMin;
+          var timeFuture = timeDiffMin !== null &&
+            timeDiffMin > OFF_DUTY_TIME_FUTURE_MIN;
+          var timeStale = timeDiffMin !== null &&
+            timeDiffMin < -OFF_DUTY_TIME_STALE_MIN;
+          var timeAnomaly = timeFuture || timeStale;
           var staleOffDuty = false;
           car._needsOfficialCheck = false;
           car._staleNodeTime = "";
           car._staleDistM = null;
-          if (!nlocBlank && !addrOffDuty && hasCoord && hasNext &&
+          if (!timeAnomaly && !nlocBlank && !addrOffDuty && hasCoord && hasNext &&
               String(car.SEQ == null ? "" : car.SEQ).trim()) {
             var distToNext = distanceM(lat, lng, nLat, nLng);
             if (distToNext > OFF_DUTY_STALE_DIST_M) {
@@ -875,8 +892,10 @@
               }
             }
           }
-          car._offDuty = nlocBlank || addrOffDuty || staleOffDuty;
-          car._offDutyReason = nlocBlank ? "nloc-blank"
+          car._offDuty = timeAnomaly || nlocBlank || addrOffDuty || staleOffDuty;
+          car._offDutyReason = timeFuture ? "time-future"
+            : timeStale ? "time-stale"
+            : nlocBlank ? "nloc-blank"
             : addrOffDuty ? "addr"
             : staleOffDuty ? "stale-node" : "";
           if (car._offDuty) hasNext = false;
@@ -946,6 +965,91 @@
             if (p.type === "minute") mm = parseInt(p.value, 10) || 0;
           });
           return (hh % 24) * 60 + mm;
+        }
+        /* 臺北時間現在的年月日時分秒（車輛 TIME 異常判定用） */
+        function taipeiNowParts() {
+          var parts = new Intl.DateTimeFormat("en-GB", {
+            timeZone: "Asia/Taipei", year: "numeric", month: "2-digit",
+            day: "2-digit", hour: "2-digit", minute: "2-digit",
+            second: "2-digit", hourCycle: "h23"
+          }).formatToParts(new Date());
+          var out = {};
+          parts.forEach(function (p) {
+            if (p.type !== "literal") out[p.type] = parseInt(p.value, 10);
+          });
+          if (!out.year || !out.month || !out.day) return null;
+          out.hour = (out.hour || 0) % 24;
+          out.minute = out.minute || 0;
+          out.second = out.second || 0;
+          return out;
+        }
+        /*
+         * 車輛 TIME 與現在（Asia/Taipei）的分鐘差：正值＝未來、負值＝未更新。
+         * 支援完整日期時間（2026-12-19 23:23:45、2026/12/19 23:23、
+         * 20261219232345）與只有時分（23:23、23:23:45、2323）。
+         * 只有時分時以最接近現在的解讀計算（跨午夜不誤判：00:10 看到
+         * 23:50 是 20 分鐘前、23:50 看到 00:05 是 15 分鐘後）。
+         * 空白或無法解析回 null，呼叫端不得據此判定，避免誤判夜間真收運車。
+         */
+        function carTimeDiffMin(raw) {
+          var s = String(raw == null ? "" : raw).trim();
+          if (!s) return null;
+          var now = taipeiNowParts();
+          if (!now) return null;
+          var y = null, mo = null, d = null, hh = null, mm = null, ss = 0;
+          var hasDate = false;
+          var dateMatch = s.match(/(\d{4})[-\/.](\d{1,2})[-\/.](\d{1,2})/);
+          var timeMatch = s.match(/(\d{1,2}):(\d{2})(?::(\d{2}))?/);
+          if (dateMatch) {
+            y = parseInt(dateMatch[1], 10);
+            mo = parseInt(dateMatch[2], 10);
+            d = parseInt(dateMatch[3], 10);
+            hasDate = true;
+          }
+          if (timeMatch) {
+            hh = parseInt(timeMatch[1], 10);
+            mm = parseInt(timeMatch[2], 10);
+            ss = timeMatch[3] ? parseInt(timeMatch[3], 10) : 0;
+          } else {
+            var digits = s.replace(/\D/g, "");
+            if (!hasDate && digits.length >= 12) {
+              y = parseInt(digits.slice(0, 4), 10);
+              mo = parseInt(digits.slice(4, 6), 10);
+              d = parseInt(digits.slice(6, 8), 10);
+              hh = parseInt(digits.slice(8, 10), 10);
+              mm = parseInt(digits.slice(10, 12), 10);
+              ss = digits.length >= 14 ? parseInt(digits.slice(12, 14), 10) : 0;
+              hasDate = true;
+            } else if (digits.length === 6) {
+              hh = parseInt(digits.slice(0, 2), 10);
+              mm = parseInt(digits.slice(2, 4), 10);
+              ss = parseInt(digits.slice(4, 6), 10);
+            } else if (digits.length === 4) {
+              hh = parseInt(digits.slice(0, 2), 10);
+              mm = parseInt(digits.slice(2, 4), 10);
+            } else {
+              return null;
+            }
+          }
+          if (hh === null || hh > 23 || mm > 59 || ss > 59) return null;
+          var nowMs = Date.UTC(now.year, now.month - 1, now.day,
+            now.hour, now.minute, now.second);
+          var carMs;
+          if (hasDate) {
+            if (mo < 1 || mo > 12 || d < 1 || d > 31) return null;
+            carMs = Date.UTC(y, mo - 1, d, hh, mm, ss);
+            var chk = new Date(carMs);
+            if (chk.getUTCFullYear() !== y || chk.getUTCMonth() !== mo - 1 ||
+                chk.getUTCDate() !== d) return null;
+          } else {
+            carMs = Date.UTC(now.year, now.month - 1, now.day, hh, mm, ss);
+          }
+          var diffMin = (carMs - nowMs) / 60000;
+          if (!hasDate) {
+            while (diffMin > 720) diffMin -= 1440;
+            while (diffMin <= -720) diffMin += 1440;
+          }
+          return diffMin;
         }
         /*
          * 在官方快取中找車輛 SEQ 對應的節點（路線組裝與收班過期判定共用）。
@@ -1358,7 +1462,7 @@
         }
         function updateMapNote() {
           if (!map) return; // 地圖載入失敗時保留失敗提示
-          var base = "未點選時地圖不畫任何路線；點一台車才畫出該車路線，再點一次或按「關閉路線」取消。藍色實線＝已跑完路段、綠色虛線＝尚未跑路段。節點與順序採環保局官方路線（cleanNodeList，以車輛目前節點編號定位），官方節點無座標、以地址對清運點班表座標，停靠點之間以 OSRM 沿道路推估連接（計算中先以直線顯示），與實際清運軌跡可能有落差；官方路線查不到時退回民間班表配對並註明。定位後只顯示最近 3 台，可按「顯示全部車輛」切換。收班移動中判定：下一站欄位空白、目前位置在焚化廠／清潔隊／停車場／掩埋場，或官方節點班表時間已過 90 分鐘以上且車輛距下一站超過 3 公里（官方資料查不到時不以此判定）；收班車預設隱藏、不列入最近 3 台，按「顯示收班車輛」可開啟並以灰色標記區別。箭頭方向依目前座標指向下一站推算。位置只在你的瀏覽器使用、不上傳。";
+          var base = "未點選時地圖不畫任何路線；點一台車才畫出該車路線，再點一次或按「關閉路線」取消。藍色實線＝已跑完路段、綠色虛線＝尚未跑路段。節點與順序採環保局官方路線（cleanNodeList，以車輛目前節點編號定位），官方節點無座標、以地址對清運點班表座標，停靠點之間以 OSRM 沿道路推估連接（計算中先以直線顯示），與實際清運軌跡可能有落差；官方路線查不到時退回民間班表配對並註明。定位後只顯示最近 3 台，可按「顯示全部車輛」切換。收班／資料異常判定：車輛資料時間 TIME 比現在（臺北時間）晚超過 10 分鐘或早超過 30 分鐘未更新、下一站欄位空白、目前位置在焚化廠／清潔隊／停車場／掩埋場，或官方節點班表時間已過 90 分鐘以上且車輛距下一站超過 3 公里（官方資料查不到時不以此判定）；這類車預設隱藏、不列入最近 3 台，按「顯示收班／異常車輛」可開啟並以灰色標記區別，卡片會註明判定理由。夜間路線真收運車資料時間即時，照常顯示。箭頭方向依目前座標指向下一站推算。位置只在你的瀏覽器使用、不上傳。";
           mapNoteEl.textContent = pointsNote ? base + pointsNote : base;
         }
 
@@ -1631,8 +1735,46 @@
           return chips;
         }
 
-        /* 收班判定理由（卡片與彈窗共用，讓使用者知道為何判定收班） */
+        /* 收班／資料異常標籤：TIME 異常者標「資料異常」，其餘「收班移動中」 */
+        function isTimeAnomaly(car) {
+          return car._offDutyReason === "time-future" ||
+            car._offDutyReason === "time-stale";
+        }
+        function offDutyLabel(car) {
+          return isTimeAnomaly(car) ? "資料異常" : "收班移動中";
+        }
+        function offDutyShortLabel(car) {
+          return isTimeAnomaly(car) ? "異常" : "收班";
+        }
+        /* 下一站顯示：資料異常車保留原欄位但註明僅供參考，收班車不顯示下一站 */
+        function nextStationText(car) {
+          if (!car._offDuty) return car.NLOC || "—";
+          if (isTimeAnomaly(car)) {
+            return car.NLOC ? car.NLOC + "（資料異常，僅供參考）" : "無下一站（資料異常）";
+          }
+          return "無下一站（收班移動中）";
+        }
+        function fmtMinDiff(absMin) {
+          var total = Math.round(absMin);
+          if (total < 60) return total + " 分鐘";
+          var h = Math.floor(total / 60), m = total % 60;
+          return h + " 小時" + (m ? " " + m + " 分鐘" : "");
+        }
+
+        /* 收班／資料異常判定理由（卡片與彈窗共用，讓使用者知道為何被隱藏） */
         function offDutyReasonText(car) {
+          if (car._offDutyReason === "time-future") {
+            return "車輛資料時間 TIME 為 " + String(car.TIME || "").trim() +
+              "，比現在（臺北時間）晚約 " +
+              fmtMinDiff(Math.abs(car._timeDiffMin || 0)) +
+              "，超過 10 分鐘，判定資料異常／收班，預設隱藏、不列入最近 3 台。";
+          }
+          if (car._offDutyReason === "time-stale") {
+            return "車輛資料時間 TIME 為 " + String(car.TIME || "").trim() +
+              "，比現在（臺北時間）早約 " +
+              fmtMinDiff(Math.abs(car._timeDiffMin || 0)) +
+              "，超過 30 分鐘未更新，判定資料異常／收班，預設隱藏、不列入最近 3 台。";
+          }
           if (car._offDutyReason === "addr") {
             return "目前位置在焚化廠／清潔隊／停車場／掩埋場等收班地點，判定路線已跑完、不再停靠收運，車輛回隊／進廠移動中。";
           }
@@ -1655,7 +1797,7 @@
                 return '<span class="chip grey">' + esc(c) + "</span>";
               }).join("") + "</div>";
             }
-            offHtml += '<div class="p-note">收班移動中：' + esc(offDutyReasonText(car)) + "</div></div>";
+            offHtml += '<div class="p-note">' + esc(offDutyLabel(car)) + "：" + esc(offDutyReasonText(car)) + "</div></div>";
             return offHtml;
           }
           var chips = progressChips(car);
@@ -1692,13 +1834,13 @@
 
         function popupHtml(car) {
           var html = '<div class="pop-plate">' + esc(car.CARID || "—") +
-              (car._offDuty ? '<span class="pop-off">收班移動中</span>' : "") + "</div>"
+              (car._offDuty ? '<span class="pop-off">' + esc(offDutyLabel(car)) + "</span>" : "") + "</div>"
             + (car._district ? '<div class="pop-row"><span class="pop-k">行政區</span>' + esc(car._district) + "</div>" : "")
             + (car._distMe !== null && car._distMe !== undefined
                 ? '<div class="pop-row"><span class="pop-k">距我直線距離</span>' + esc(fmtDist(car._distMe)) + "</div>" : "")
             + '<div class="pop-row"><span class="pop-k">目前位置</span>' + esc(car.ADDR || "位置未回傳") + "</div>"
             + '<div class="pop-row"><span class="pop-k">下一站</span>' +
-              esc(car._offDuty ? "無（收班移動中）" : (car.NLOC || "—")) + "</div>";
+              esc(nextStationText(car)) + "</div>";
           var chips = progressChips(car);
           html += '<div class="pop-progress"><span class="pop-k">' +
             (car._offDuty ? "狀態" : "路線進度") + "</span>";
@@ -1915,7 +2057,7 @@
           if (!selected) {
             if ((!fetching || hasLoadedOnce) && allScopedOffDuty()) {
               routeStatusEl.textContent = noActiveMessage() +
-                "。收班移動中車輛已預設隱藏，按「顯示收班車輛」可查看它們的位置（灰色標記）。";
+                "。收班／異常車輛已預設隱藏，按「顯示收班／異常車輛」可查看它們的位置（灰色標記）。";
               setMapHint("", false);
               return;
             }
@@ -1929,7 +2071,7 @@
           if (!inVisible) {
             routeStatusEl.textContent = "已選取 " + (selected.CARID || "") +
               ((selected._offDuty && !showOffDuty)
-                ? "，但它是收班移動中車輛、目前已隱藏，路線未顯示。按「顯示收班車輛」可查看。"
+                ? "，但它是" + offDutyLabel(selected) + "車輛、目前已隱藏，路線未顯示。按「顯示收班／異常車輛」可查看。"
                 : "，但不在目前篩選範圍內，路線未顯示。");
             setMapHint("", false);
             return;
@@ -1979,7 +2121,7 @@
           } else {
             roadNote = "停靠點之間為 OSRM 依道路推估連接，與實際清運軌跡可能有落差。";
           }
-          routeStatusEl.textContent = (selected._offDuty ? "收班移動中・" : "") +
+          routeStatusEl.textContent = (selected._offDuty ? offDutyLabel(selected) + "・" : "") +
             (selected.CARID || "") + "・" + r.route +
             "・已完成 " + r.completed + "／共 " + r.total + " 站（" + r.percent +
             "%）。藍色實線已跑完、綠色虛線尚未跑。" + sourceNote + roadNote +
@@ -2032,7 +2174,7 @@
             className: "",
             html: '<div class="' + cls + '"><span class="truck-badge">' + arrow + "</span>" +
               '<span class="truck-plate">' + esc(car.CARID || "—") +
-              (car._offDuty ? '<span class="truck-off">收班</span>' : "") + "</span></div>",
+              (car._offDuty ? '<span class="truck-off">' + esc(offDutyShortLabel(car)) + "</span>" : "") + "</span></div>",
             iconSize: [170, 44],
             iconAnchor: [22, 22],
             popupAnchor: [32, -26]
@@ -2233,7 +2375,7 @@
         function cardHtml(car) {
           var plate = car.CARID || "—";
           var addr = car.ADDR || "位置未回傳";
-          var next = car._offDuty ? "無下一站（收班移動中）" : (car.NLOC || "—");
+          var next = nextStationText(car);
           var time = car.TIME || "";
           var status = car.STATUS == null ? "" : String(car.STATUS).trim();
           var mapUrl = car._lat !== null
@@ -2269,7 +2411,7 @@
             '" data-car-id="' + esc(car._id) + '">'
             + '<div class="card-top">' + plateHtml +
               (car._district ? '<span class="chip">' + esc(car._district) + "</span>" : "") +
-              (car._offDuty ? '<span class="chip grey">收班移動中</span>' : "") +
+              (car._offDuty ? '<span class="chip grey">' + esc(offDutyLabel(car)) + "</span>" : "") +
               distHtml + dirHtml + "</div>"
             + '<div class="row">' + ICON_PIN + '<div><span class="k">目前位置</span><span class="v">' + esc(addr) + "</span></div></div>"
             + '<div class="row next">' + ICON_NEXT + '<div><span class="k">下一站</span><span class="v">' + esc(next) + "</span></div></div>"
@@ -2311,7 +2453,7 @@
           var n = offDutyCount();
           toggleOffDutyBtn.hidden = n === 0 && !showOffDuty;
           toggleOffDutyBtn.setAttribute("aria-pressed", showOffDuty ? "true" : "false");
-          toggleOffDutyBtn.textContent = (showOffDuty ? "隱藏收班車輛" : "顯示收班車輛") +
+          toggleOffDutyBtn.textContent = (showOffDuty ? "隱藏收班／異常車輛" : "顯示收班／異常車輛") +
             (n ? "（" + n + " 台）" : "");
         }
 
@@ -2340,7 +2482,7 @@
           var visible = visibleCars();
           var offN = offDutyCount();
           var offNote = offN
-            ? (showOffDuty ? "，含收班 " + offN + " 台" : "，收班 " + offN + " 台已隱藏")
+            ? (showOffDuty ? "，含收班／異常 " + offN + " 台" : "，收班／異常 " + offN + " 台已隱藏")
             : "";
           emptyShowOffDutyBtn.hidden = true;
           updateOffDutyToggle();
@@ -2365,10 +2507,10 @@
               emptyTextEl.textContent = (selectEl.value === "全部" && !keyword
                   ? "全市目前回傳 " + scoped + " 台車"
                   : "目前篩選範圍內回傳 " + scoped + " 台車") +
-                "，皆已判定為收班回隊／進廠移動中（下一站空白、位於焚化廠／清潔隊等收班地點，或官方節點時間已過久且距下一站過遠），已預設隱藏。" +
-                "按「顯示收班車輛」可查看它們的位置（灰色標記）。";
+                "，皆已判定為收班或資料異常（下一站空白、位於焚化廠／清潔隊等收班地點、官方節點時間已過久且距下一站過遠，或資料時間 TIME 為未來時間／超過 30 分鐘未更新），已預設隱藏。" +
+                "按「顯示收班／異常車輛」可查看它們的位置（灰色標記）。";
               emptyShowOffDutyBtn.hidden = false;
-              emptyShowOffDutyBtn.textContent = "顯示收班車輛（" + scoped + " 台）";
+              emptyShowOffDutyBtn.textContent = "顯示收班／異常車輛（" + scoped + " 台）";
             } else if ((keyword || selectEl.value !== "全部") && cars.length > 0) {
               emptyTitleEl.textContent = "沒有符合篩選的車輛";
               emptyTextEl.textContent = "全市目前共 " + cars.length + " 台車，清除關鍵字或行政區改選「全部」可看全部。";
@@ -2443,7 +2585,7 @@
               ? "。卡片與地圖只顯示最近 3 台，點一台車才畫它的路線；要看全市按「顯示全部車輛」。"
               : "。目前顯示全部車輛；按「只看最近 3 台」回到最近 3 台。") +
             (!showOffDuty && offDutyCount()
-              ? "收班移動中 " + offDutyCount() + " 台已隱藏，不列入最近 3 台。"
+              ? "收班／異常 " + offDutyCount() + " 台已隱藏，不列入最近 3 台。"
               : "") +
             "距離為直線距離。";
           if (!showOnlyNearest && est && selectEl.value !== est) {
@@ -2462,7 +2604,7 @@
             nearbyMsgEl.textContent += fetching
               ? " 逐區查詢中，查到車輛後自動顯示最近的車。"
               : (cars.length && offDutyCount() === cars.length && !showOffDuty
-                  ? " 目前無收運中車輛，班表已結束；按「顯示收班車輛」可查看收班車位置。"
+                  ? " 目前無收運中車輛，班表已結束；按「顯示收班／異常車輛」可查看收班／異常車位置。"
                   : " 目前查無有座標的車輛，稍後重新整理再看。");
             return;
           }
@@ -2472,11 +2614,11 @@
               + '<span class="near-top"><span class="near-plate">' + esc(car.CARID || "—") + "</span>"
               + '<span class="near-dist">' + esc(fmtDist(car._distMe)) + "</span>"
               + (car._district ? '<span class="chip blue">' + esc(car._district) + "</span>" : "")
-              + (car._offDuty ? '<span class="chip grey">收班移動中</span>' : "")
+              + (car._offDuty ? '<span class="chip grey">' + esc(offDutyLabel(car)) + "</span>" : "")
               + "</span>"
               + '<span class="near-line"><span class="k">目前位置</span>' + esc(car.ADDR || "位置未回傳") + "</span>"
               + '<span class="near-line"><span class="k">下一站</span>' +
-                esc(car._offDuty ? "無下一站（收班移動中）" : (car.NLOC || "—")) + "</span>"
+                esc(nextStationText(car)) + "</span>"
               + "</button>";
           }).join("");
         }
