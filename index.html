@@ -582,7 +582,7 @@
           </div>
           <div>
             <h1>臺南垃圾車即時查詢</h1>
-            <p><span class="live-dot" aria-hidden="true"></span>定位後只顯示離你最近的 3 台收運中車輛；點一台車才畫出它的路線，藍色已跑完、綠色尚未跑。收班或資料異常的車預設隱藏，夜間路線真收運車照常顯示。</p>
+            <p><span class="live-dot" aria-hidden="true"></span>定位後只顯示離你最近的 6 台收運中車輛；點一台車才畫出它的路線，藍色已跑完、綠色尚未跑。收班或資料異常的車預設隱藏，夜間路線真收運車照常顯示。</p>
           </div>
         </div>
       </header>
@@ -644,7 +644,7 @@
           </button>
           <button id="fit-map" class="btn-map" type="button">縮放至車輛</button>
         </div>
-        <div class="route-status" id="route-status" role="status" aria-live="polite">按「定位我的位置」後，地圖與卡片只顯示最近 3 台；點一台車才畫出它的路線：藍色實線＝已跑完、綠色虛線＝尚未跑，再點一次取消。</div>
+        <div class="route-status" id="route-status" role="status" aria-live="polite">按「定位我的位置」後，地圖與卡片只顯示最近 6 台；點一台車才畫出它的路線：藍色實線＝已跑完、綠色虛線＝尚未跑，再點一次取消。</div>
         <div class="map-wrap">
           <div id="map" role="application" aria-label="垃圾車即時位置地圖"></div>
           <div id="map-fallback" class="map-fallback" hidden>
@@ -664,7 +664,7 @@
           <span class="item"><span class="lg-point"></span>清運點班表圖層</span>
           <span class="item"><span class="lg-self"></span>我的位置</span>
         </div>
-        <p class="map-note" id="map-note">未點選時地圖不畫任何路線；點一台車（標記、卡片或最近車輛）才畫出該車完整路線，再點一次或按「關閉路線」取消。藍色實線為已跑完、綠色虛線為尚未跑，路線節點與順序採環保局官方資料（cleanNodeList，以車輛目前節點編號定位），節點座標以地址對清運點班表，停靠點之間以 OSRM 沿道路推估連接，計算中先以直線顯示。箭頭方向依目前座標指向下一站推算；沒有下一站座標時，依連續兩次查詢的位移推算。收班／資料異常判定：車輛資料時間 TIME 比現在（臺北時間）晚超過 10 分鐘或早超過 30 分鐘未更新、下一站欄位空白、目前位置在焚化廠／清潔隊／停車場／掩埋場，或官方節點班表時間已過 90 分鐘以上且車輛距下一站超過 3 公里（官方資料查不到時不以此判定）；這類車預設隱藏、不列入最近 3 台，按「顯示收班／異常車輛」可開啟並以灰色標記區別，卡片會註明判定理由。夜間路線真收運車資料時間即時，照常顯示。按「定位我的位置」找附近的車，位置只在你的瀏覽器使用、不上傳。</p>
+        <p class="map-note" id="map-note">未點選時地圖不畫任何路線；點一台車（標記、卡片或最近車輛）才畫出該車完整路線，再點一次或按「關閉路線」取消。藍色實線為已跑完、綠色虛線為尚未跑，路線節點與順序採環保局官方資料（cleanNodeList，以車輛目前節點編號定位），節點座標以地址對清運點班表，停靠點之間以 OSRM 沿道路推估連接，計算中先以直線顯示。箭頭方向依目前座標指向下一站推算；沒有下一站座標時，依連續兩次查詢的位移推算。收班／資料異常判定：車輛資料時間 TIME 比現在（臺北時間）晚超過 10 分鐘或早超過 30 分鐘未更新、下一站欄位空白、目前位置在焚化廠／清潔隊／停車場／掩埋場，或官方節點班表時間已過 90 分鐘以上且車輛距下一站超過 3 公里（官方資料查不到時不以此判定）；這類車預設隱藏、不列入最近 6 台，按「顯示收班／異常車輛」可開啟並以灰色標記區別，卡片會註明判定理由。夜間路線真收運車資料時間即時，照常顯示。按「定位我的位置」找附近的車，位置只在你的瀏覽器使用、不上傳。</p>
       </section>
 
       <div id="state-loading" class="state">
@@ -785,7 +785,7 @@
         var renderTimer = null;
         var userPos = null;          // {lat,lng,accuracy} 自己的位置（只在瀏覽器端）
         var sortByDistance = false;
-        var showOnlyNearest = true; // 定位後預設只秀最近 3 台（卡片＋地圖＋路線），可切換看全部
+        var showOnlyNearest = true; // 定位後預設只秀最近 6 台（卡片＋地圖＋路線），可切換看全部
         var showOffDuty = false;    // 收班移動中車輛預設隱藏，按開關才顯示（灰色標示）
         var estimatedDistrict = "";  // 依班表座標粗估使用者所在區
         var hasLoadedOnce = false;
@@ -1009,7 +1009,7 @@
           car._lng = hasCoord ? lng : null;
 
           /*
-           * 收班／資料異常判定（任一成立即預設隱藏、不列入最近 3 台）：
+           * 收班／資料異常判定（任一成立即預設隱藏、不列入最近 6 台）：
            * 0. 車輛資料時間 TIME 比現在（Asia/Taipei）晚超過 10 分鐘，或早
            *    超過 30 分鐘未更新＝資料異常／收班（2026-12-19 21:00 實測：
            *    中西區、安平區、北區夜間路線車 TIME 即時、真收運照常顯示；
@@ -1635,7 +1635,7 @@
         }
         function updateMapNote() {
           if (!map) return; // 地圖載入失敗時保留失敗提示
-          var base = "未點選時地圖不畫任何路線；點一台車才畫出該車路線，再點一次或按「關閉路線」取消。藍色實線＝已跑完路段、綠色虛線＝尚未跑路段。節點與順序採環保局官方路線（cleanNodeList，以車輛目前節點編號定位），官方節點無座標、以地址對清運點班表座標，停靠點之間以 OSRM 沿道路推估連接（計算中先以直線顯示），與實際清運軌跡可能有落差；官方路線查不到時退回民間班表配對並註明。定位後只顯示最近 3 台，可按「顯示全部車輛」切換。收班／資料異常判定：車輛資料時間 TIME 比現在（臺北時間）晚超過 10 分鐘或早超過 30 分鐘未更新、下一站欄位空白、目前位置在焚化廠／清潔隊／停車場／掩埋場，或官方節點班表時間已過 90 分鐘以上且車輛距下一站超過 3 公里（官方資料查不到時不以此判定）；這類車預設隱藏、不列入最近 3 台，按「顯示收班／異常車輛」可開啟並以灰色標記區別，卡片會註明判定理由。夜間路線真收運車資料時間即時，照常顯示。箭頭方向依目前座標指向下一站推算。位置只在你的瀏覽器使用、不上傳。";
+          var base = "未點選時地圖不畫任何路線；點一台車才畫出該車路線，再點一次或按「關閉路線」取消。藍色實線＝已跑完路段、綠色虛線＝尚未跑路段。節點與順序採環保局官方路線（cleanNodeList，以車輛目前節點編號定位），官方節點無座標、以地址對清運點班表座標，停靠點之間以 OSRM 沿道路推估連接（計算中先以直線顯示），與實際清運軌跡可能有落差；官方路線查不到時退回民間班表配對並註明。定位後只顯示最近 6 台，可按「顯示全部車輛」切換。收班／資料異常判定：車輛資料時間 TIME 比現在（臺北時間）晚超過 10 分鐘或早超過 30 分鐘未更新、下一站欄位空白、目前位置在焚化廠／清潔隊／停車場／掩埋場，或官方節點班表時間已過 90 分鐘以上且車輛距下一站超過 3 公里（官方資料查不到時不以此判定）；這類車預設隱藏、不列入最近 6 台，按「顯示收班／異常車輛」可開啟並以灰色標記區別，卡片會註明判定理由。夜間路線真收運車資料時間即時，照常顯示。箭頭方向依目前座標指向下一站推算。位置只在你的瀏覽器使用、不上傳。";
           mapNoteEl.textContent = pointsNote ? base + pointsNote : base;
         }
 
@@ -1940,13 +1940,13 @@
             return "車輛資料時間 TIME 為 " + String(car.TIME || "").trim() +
               "，比現在（臺北時間）晚約 " +
               fmtMinDiff(Math.abs(car._timeDiffMin || 0)) +
-              "，超過 10 分鐘，判定資料異常／收班，預設隱藏、不列入最近 3 台。";
+              "，超過 10 分鐘，判定資料異常／收班，預設隱藏、不列入最近 6 台。";
           }
           if (car._offDutyReason === "time-stale") {
             return "車輛資料時間 TIME 為 " + String(car.TIME || "").trim() +
               "，比現在（臺北時間）早約 " +
               fmtMinDiff(Math.abs(car._timeDiffMin || 0)) +
-              "，超過 30 分鐘未更新，判定資料異常／收班，預設隱藏、不列入最近 3 台。";
+              "，超過 30 分鐘未更新，判定資料異常／收班，預設隱藏、不列入最近 6 台。";
           }
           if (car._offDutyReason === "addr") {
             return "目前位置在焚化廠／清潔隊／停車場／掩埋場等收班地點，判定路線已跑完、不再停靠收運，車輛回隊／進廠移動中。";
@@ -2492,7 +2492,7 @@
           }
         }
 
-        /* 縮放到自己位置＋最近 3 台車輛標記（未點選不畫路線，也不縮到路線範圍） */
+        /* 縮放到自己位置＋最近 6 台車輛標記（未點選不畫路線，也不縮到路線範圍） */
         function fitNearest() {
           if (!map || !userPos) return;
           var bounds = [[userPos.lat, userPos.lng]];
@@ -2597,7 +2597,7 @@
         function offDutyCount(list) {
           return (list || cars).filter(function (car) { return car._offDuty; }).length;
         }
-        /* 行政區＋關鍵字篩選後的車輛（不含收班隱藏與最近 3 台限制） */
+        /* 行政區＋關鍵字篩選後的車輛（不含收班隱藏與最近 6 台限制） */
         function baseFilteredCars() {
           var keyword = filterEl.value.trim().toLowerCase();
           var district = selectEl.value;
@@ -2645,7 +2645,7 @@
           if (userPos && showOnlyNearest) {
             visible = visible.filter(function (car) {
               return car._distMe !== null && car._distMe !== undefined;
-            }).slice(0, 3);
+            }).slice(0, 6);
           }
           return visible;
         }
@@ -2663,7 +2663,7 @@
           countEl.textContent = String(visible.length);
           countLblEl.textContent = (userPos && showOnlyNearest)
             ? "台最近" + (showOffDuty ? "車輛" : "收運中車輛") +
-              "（只顯示最近 3 台，全市共 " + cars.length + " 台" + offNote + "）"
+              "（只顯示最近 6 台，全市共 " + cars.length + " 台" + offNote + "）"
             : "台" + (showOffDuty ? "車輛" : "收運中車輛") + "（" +
               (selectEl.value === "全部" ? "全臺南市" : selectEl.value) +
               (keyword ? "，篩選後" : "") + "，全市共 " + cars.length + " 台" + offNote + "）";
@@ -2732,7 +2732,7 @@
         function nearestCars(limit) {
           if (!userPos) return [];
           return cars.filter(function (car) {
-            /* 收班車預設不列入最近 3 台；開啟顯示收班車輛後才列入並標示 */
+            /* 收班車預設不列入最近 6 台；開啟顯示收班車輛後才列入並標示 */
             return (showOffDuty || !car._offDuty) &&
               car._distMe !== null && car._distMe !== undefined;
           }).sort(function (a, b) { return a._distMe - b._distMe; }).slice(0, limit);
@@ -2743,10 +2743,10 @@
           nearbyEl.hidden = false;
           nearbyEl.classList.remove("error");
           nearbyTitleEl.textContent = showOnlyNearest
-            ? "最近 3 台" + (showOffDuty ? "垃圾車" : "收運中垃圾車") + "（只顯示這 3 台）"
-            : "附近垃圾車（全市最近 3 台）";
+            ? "最近 6 台" + (showOffDuty ? "垃圾車" : "收運中垃圾車") + "（只顯示這 6 台）"
+            : "附近垃圾車（全市最近 6 台）";
           toggleNearestBtn.hidden = false;
-          toggleNearestBtn.textContent = showOnlyNearest ? "顯示全部車輛" : "只看最近 3 台";
+          toggleNearestBtn.textContent = showOnlyNearest ? "顯示全部車輛" : "只看最近 6 台";
           toggleNearestBtn.setAttribute("aria-pressed", showOnlyNearest ? "true" : "false");
           sortDistanceBtn.hidden = showOnlyNearest;
           sortDistanceBtn.setAttribute("aria-pressed", sortByDistance ? "true" : "false");
@@ -2755,10 +2755,10 @@
           nearbyMsgEl.textContent = "已定位" + acc +
             (est ? "・你可能在" + est + "附近（粗估）" : "") +
             (showOnlyNearest
-              ? "。卡片與地圖只顯示最近 3 台，點一台車才畫它的路線；要看全市按「顯示全部車輛」。"
-              : "。目前顯示全部車輛；按「只看最近 3 台」回到最近 3 台。") +
+              ? "。卡片與地圖只顯示最近 6 台，點一台車才畫它的路線；要看全市按「顯示全部車輛」。"
+              : "。目前顯示全部車輛；按「只看最近 6 台」回到最近 6 台。") +
             (!showOffDuty && offDutyCount()
-              ? "收班／異常 " + offDutyCount() + " 台已隱藏，不列入最近 3 台。"
+              ? "收班／異常 " + offDutyCount() + " 台已隱藏，不列入最近 6 台。"
               : "") +
             "距離為直線距離。";
           if (!showOnlyNearest && est && selectEl.value !== est) {
@@ -2771,7 +2771,7 @@
           } else {
             switchDistrictBtn.hidden = true;
           }
-          var near = nearestCars(3);
+          var near = nearestCars(6);
           if (!near.length) {
             nearListEl.innerHTML = "";
             nearbyMsgEl.textContent += fetching
@@ -2853,7 +2853,7 @@
               accuracy: pos.coords.accuracy || null
             };
             sortByDistance = true; // 定位後預設依距離由近到遠
-            showOnlyNearest = true; // 只秀最近 3 台
+            showOnlyNearest = true; // 只秀最近 6 台
             selectEl.value = "全部";
             filterEl.value = "";
             selectedId = null;
